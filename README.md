@@ -238,6 +238,13 @@ It adds three decks, two quizzes, four reflexive verbs (each form carries its
 pronoun, so *je* → *me lève*), three explainers, two role-plays, a story, 25
 Daily 10 prompts, a page of corrections and workbook chapter 27.
 
+**Lessons of 16 and 30 November** (`db/packs/mathilde-2026-11-16.js`, `mathilde-2026-11-30.js`):
+
+- 16 Nov: *jour / journée* (and *matin / matinée, an / année, soir / soirée*), frequency adverbs
+  (*toujours, souvent, parfois, rarement, jamais*) and where they go, *les gens*, *former*, *marcher*, *plus tôt*
+- 30 Nov: telling the journey home in the past (*on a dû, ils nous ont remboursés, la douane*), *manquer*
+  working backwards, *avoir froid / faim / peur…*, *j'ai hâte de*, *à cause de* and *pas encore*
+
 Each new pack's material goes ahead of the packs before it. A pack can say
 when its lesson was (`date: 'YYYY-MM-DD'`); the Latest lesson screen goes by
 that.
@@ -619,3 +626,16 @@ Reading one worksheet is a single Claude call — an image or a few pages of tex
 in, structured JSON out. Watch it on the
 [Anthropic usage page](https://console.anthropic.com/settings/usage). Setting
 `SIGNUP_CODE` is what stops other people spending your credits.
+
+
+---
+
+## Bite-size reviews
+
+Today's Review used to open with the whole queue, which can run to hundreds. Now:
+
+- A review is a **set of 12 cards** (about 4 minutes), most urgent first.
+- Home shows one button: the set size, "Set 1 of 3 today", and **Start**. The size of the backlog isn't shown.
+- Finishing a set offers the **next set** until three are done; after that the home card says today's reviews
+  are done, with **One more set** if you want it. The rest of the queue keeps until tomorrow.
+- The constants are `REVIEW_SET_SIZE` and `REVIEW_SETS_PER_DAY` in `index.html`.

@@ -9328,6 +9328,9 @@ function handleAgainRating(item) {
     rvState.pendingBreak = item.id;
     return true;  // pause the session to show the prompt
   }
+  // Third wrong or more (after "Keep trying"): never re-queue again. The card
+  // is done for this session and comes back tomorrow.
+  if (rvState.sessionWrongs[item.id] > 2) return true;
   return false;  // proceed normally (re-queue etc.)
 }
 

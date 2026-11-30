@@ -8947,7 +8947,7 @@ function startReview(mode, limit) {
   } else if (mode === 'lesson') {
     items = lessonSessionItems().slice(0, limit || LESSON_PER_SESSION);
   } else {
-    items = getDueItems();
+    items = getDueItems().slice(0, REVIEW_SET_SIZE);
   }
 
   rvState = {
@@ -8995,7 +8995,12 @@ function startReview(mode, limit) {
     if (sub) sub.textContent = `${items.length} item${items.length === 1 ? '' : 's'} from the lesson of ${w ? lessonLabel(w) : ''}`;
   } else {
     if (title) title.textContent = "Today's Review";
-    if (sub) sub.textContent = `${items.length} item${items.length === 1 ? '' : 's'} ready`;
+    if (sub) {
+      const n = reviewSetsToday() + 1;
+      sub.textContent = n <= REVIEW_SETS_PER_DAY
+        ? `Set ${n} of ${REVIEW_SETS_PER_DAY} today · about ${reviewSetMinutes(items.length)} min`
+        : `${items.length} cards · about ${reviewSetMinutes(items.length)} min`;
+    }
   }
 
   showView('review');
@@ -9031,8 +9036,8 @@ function renderReviewCard() {
   const introHtml = rvState.i === 0 && rvState.mode === 'review' ? `
     <div class="rv-intro">
       <div class="eyebrow">Today's review · spaced repetition</div>
-      <h3>${rvState.items.length} item${rvState.items.length === 1 ? '' : 's'}, chosen for you</h3>
-      <p>These are the items most likely to slip from memory. Answer honestly — correct answers push the next review further out; wrong answers bring it closer. Already know one cold? Rate it <strong>Easy</strong> and it jumps to a two-week refresher.</p>
+      <h3>${rvState.items.length} card${rvState.items.length === 1 ? '' : 's'}, about ${reviewSetMinutes(rvState.items.length)} minutes</h3>
+      <p>A short set of the cards most likely to slip from memory. The rest wait for another day. Answer honestly — correct answers push the next review further out; wrong answers bring it closer. Already know one cold? Rate it <strong>Easy</strong> and it jumps to a two-week refresher.</p>
     </div>
   ` : rvState.i === 0 && rvState.mode === 'check' ? `
     <div class="rv-intro" style="background:linear-gradient(135deg,var(--pine) 0%,var(--pine-deep) 100%)">
@@ -9800,7 +9805,7 @@ function renderReviewComplete(wrap) {
           ? `Written from the English`
           : rvState.mode === 'lesson'
             ? `Lesson revised`
-            : `Review session complete`;
+            : `Set complete`;
 
   const subcopy = rvState.mode === 'new'
     ? `You'll see these again tomorrow. Come back each day and they'll gradually move further apart.`
@@ -9814,10 +9819,38 @@ function renderReviewComplete(wrap) {
         ? `${levelledUp} moved up a level. ${lessonSessionItems().length ? `${lessonSessionItems().length} from this lesson still to master.` : 'Everything from this lesson is mastered.'}`
       : (levelledUp > held
           ? `${levelledUp} items moved forward. Spaced repetition working as designed.`
-          : `Some items held at their current level — they'll be scheduled for another review soon.`);
+          : `Some items held at their current level — they'll be scheduled for another review soon.`) + '{{SETNOTE}}';
 
   // Build the "keep going" options dynamically based on what's available
   const options = [];
+
+  // A finished review is one set. Offer the next one while today's sets last;
+  // after that, stop pushing: the rest of the queue waits for tomorrow.
+  let setNote = '';
+  if (rvState.mode === 'review') {
+    if (!rvState.counted) { rvState.counted = true; recordReviewSet(); }
+    const done = reviewSetsToday();
+    const more = getDueItems().length;
+    setNote = done >= REVIEW_SETS_PER_DAY
+      ? ` That's ${done} sets today: you're done unless you want more.`
+      : ` ${done} of ${REVIEW_SETS_PER_DAY} sets done today.`;
+    if (more > 0 && done < REVIEW_SETS_PER_DAY) {
+      const next = Math.min(more, REVIEW_SET_SIZE);
+      options.push({
+        primary: true,
+        label: `Next set (${done + 1} of ${REVIEW_SETS_PER_DAY})`,
+        sub: `${next} cards · about ${reviewSetMinutes(next)} min`,
+        onclick: `startReview('review')`
+      });
+    } else if (more > 0) {
+      options.push({
+        primary: false,
+        label: 'One more set',
+        sub: `About ${reviewSetMinutes(Math.min(more, REVIEW_SET_SIZE))} min`,
+        onclick: `startReview('review')`
+      });
+    }
+  }
 
   // After revising a lesson: more of it, or back to everything else from it
   if (rvState.mode === 'lesson') {
@@ -9844,7 +9877,7 @@ function renderReviewComplete(wrap) {
     options.push({
       primary: true,
       label: `Learn ${n} new`,
-      sub: `Fresh items — ${newAvail} available total`,
+      sub: 'Fresh items, a few at a time',
       onclick: `startReview('new', ${dailyLimit})`
     });
   }
@@ -9866,7 +9899,7 @@ function renderReviewComplete(wrap) {
     options.push({
       primary: !options.length,
       label: rvState.mode === 'check' ? 'Check more basics' : 'Basics check',
-      sub: `${basics.toCheck} A1 basics to confirm · right first time = refresher in 2 weeks`,
+      sub: 'A1 basics: right first time = refresher in 2 weeks',
       onclick: `startReview('check')`
     });
   }
@@ -9901,7 +9934,7 @@ function renderReviewComplete(wrap) {
     <div class="rv-session-complete">
       <h3>${headline}</h3>
       <div class="big-num">${results.length}</div>
-      <p>${subcopy}</p>
+      <p>${subcopy.replace('{{SETNOTE}}', setNote)}</p>
       ${newlyMastered > 0 ? `<p style="color:var(--gold); font-weight:600">✨ ${newlyMastered} reached mastered!</p>` : ''}
     </div>
     ${options.length > 1 ? `
@@ -12378,6 +12411,30 @@ function getNewItems(limit) {
 const KNOWN_LEVEL = 4;
 const RECALL_FROM_LEVEL = 2;
 const BASICS_PER_CHECK = 20;
+
+/* ---- Bite-size reviews ----
+   The queue can run to hundreds, and a number like that puts anyone off. A
+   review is a SET of REVIEW_SET_SIZE cards (a few minutes), at most
+   REVIEW_SETS_PER_DAY sets a day offered up front. The rest of the backlog is
+   never shown as a count: it waits, and the most urgent cards come first each
+   time, so it spreads itself over the coming days. */
+const REVIEW_SET_SIZE = 12;
+const REVIEW_SETS_PER_DAY = 3;
+const REVIEW_SETS_KEY = 'fr_review_sets';
+function localDayKey() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function reviewSetsToday() {
+  try {
+    const o = JSON.parse(Store.getItem(REVIEW_SETS_KEY) || '{}');
+    return o.day === localDayKey() ? (o.n || 0) : 0;
+  } catch (e) { return 0; }
+}
+function recordReviewSet() {
+  try { Store.setItem(REVIEW_SETS_KEY, JSON.stringify({ day: localDayKey(), n: reviewSetsToday() + 1 })); } catch (e) {}
+}
+function reviewSetMinutes(n) { return Math.max(1, Math.round(n / 3)); }
 const RECALLS_PER_SESSION = 15;
 
 /** An item's CEFR sub-level, from its deck, quiz, verb or workbook chapter. */
@@ -15650,8 +15707,8 @@ function todaysTasks() {
   const due = getDueItems().length;
   const review = {
     id: 'review', kind: 'review', type: 'key', icon: '🔁', name: "Today's Review",
-    detail: due ? `${due} due · spaced repetition` : 'Nothing due · learn a few new items instead',
-    time: '~5–10 min', action: 'review',
+    detail: due ? `A short set of ${Math.min(due, REVIEW_SET_SIZE)} · spaced repetition` : 'Nothing due · learn a few new items instead',
+    time: `~${due ? reviewSetMinutes(Math.min(due, REVIEW_SET_SIZE)) : 3} min`, action: 'review',
   };
   const picks = todaysPicks().map(planTask).filter(Boolean);
   const outside = plan ? plan.tasks.filter(t => !t.action) : [];
@@ -15942,29 +15999,23 @@ function renderReviewBlock() {
   el.style.display = 'block';
   el.onclick = () => startReview('review');
 
-  // Build breakdown string — "Taille (4) · My vocab (3) · Essentials (2)"
-  const sources = Object.entries(bd.bySource)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 4)
-    .map(([name, n]) => `${escapeHtml(name)} (${n})`);
-  const sourcesLine = sources.join(' · ');
-
-  // Urgency headline
-  let headline;
-  if (bd.dropped > 0 && bd.overdue > 0) {
-    headline = `${bd.total} to review · ${bd.dropped} urgent`;
-  } else if (bd.overdue > 0) {
-    headline = `${bd.total} to review · ${bd.overdue} overdue`;
-  } else {
-    headline = `${bd.total} items ready for review`;
-  }
+  // One short set, one button. The size of the backlog is deliberately not shown.
+  const setSize = Math.min(bd.total, REVIEW_SET_SIZE);
+  const doneSets = reviewSetsToday();
+  const finished = doneSets >= REVIEW_SETS_PER_DAY;
+  const headline = finished
+    ? `Today's reviews are done`
+    : `${setSize} card${setSize === 1 ? '' : 's'} · about ${reviewSetMinutes(setSize)} min`;
+  const detail = finished
+    ? `${doneSets} sets today. The rest will keep for another day.`
+    : `Set ${doneSets + 1} of ${REVIEW_SETS_PER_DAY} today`;
 
   el.innerHTML = `
-    <div class="eyebrow">Today's Review · spaced repetition</div>
+    <div class="eyebrow">Today's Review · a short set</div>
     <div class="rb-headline">${headline}</div>
-    <div class="rb-detail">${sourcesLine}</div>
+    <div class="rb-detail">${detail}</div>
     <div class="rb-cta">
-      Start review <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M9.29 6.71a.996.996 0 0 0 0 1.41L13.17 12l-3.88 3.88a.996.996 0 1 0 1.41 1.41l4.59-4.59a.996.996 0 0 0 0-1.41L10.7 6.7c-.38-.38-1.02-.38-1.41.01z"/></svg>
+      ${finished ? 'One more set' : 'Start'} <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M9.29 6.71a.996.996 0 0 0 0 1.41L13.17 12l-3.88 3.88a.996.996 0 1 0 1.41 1.41l4.59-4.59a.996.996 0 0 0 0-1.41L10.7 6.7c-.38-.38-1.02-.38-1.41.01z"/></svg>
     </div>
   `;
 }

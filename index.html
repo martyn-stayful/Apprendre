@@ -8947,7 +8947,7 @@ function startReview(mode, limit) {
   } else if (mode === 'lesson') {
     items = lessonSessionItems().slice(0, limit || LESSON_PER_SESSION);
   } else {
-    items = getDueItems().slice(0, REVIEW_SET_SIZE);
+    items = getFreshDueItems().slice(0, REVIEW_SET_SIZE);
   }
 
   rvState = {
@@ -9831,9 +9831,9 @@ function renderReviewComplete(wrap) {
   // after that, stop pushing: the rest of the queue waits for tomorrow.
   let setNote = '';
   if (rvState.mode === 'review') {
-    if (!rvState.counted) { rvState.counted = true; recordReviewSet(); }
+    if (!rvState.counted) { rvState.counted = true; recordReviewSet(); recordReviewSeen(rvState.items.map(it => it.id)); }
     const done = reviewSetsToday();
-    const more = getDueItems().length;
+    const more = getFreshDueItems().length;
     setNote = done >= REVIEW_SETS_PER_DAY
       ? ` That's ${done} sets today: you're done unless you want more.`
       : ` ${done} of ${REVIEW_SETS_PER_DAY} sets done today.`;
@@ -12437,6 +12437,25 @@ function reviewSetsToday() {
 function recordReviewSet() {
   try { Store.setItem(REVIEW_SETS_KEY, JSON.stringify({ day: localDayKey(), n: reviewSetsToday() + 1 })); } catch (e) {}
 }
+/* Cards already done in a set today (right, or ended after two misses) sit
+   out the rest of the day, so each new set brings different cards. */
+const REVIEW_SEEN_KEY = 'fr_review_seen';
+function reviewSeenToday() {
+  try {
+    const o = JSON.parse(Store.getItem(REVIEW_SEEN_KEY) || '{}');
+    return o.day === localDayKey() ? (o.ids || []) : [];
+  } catch (e) { return []; }
+}
+function recordReviewSeen(ids) {
+  try {
+    const all = Array.from(new Set(reviewSeenToday().concat(ids)));
+    Store.setItem(REVIEW_SEEN_KEY, JSON.stringify({ day: localDayKey(), ids: all }));
+  } catch (e) {}
+}
+function getFreshDueItems() {
+  const seen = new Set(reviewSeenToday());
+  return getDueItems().filter(it => !seen.has(it.id));
+}
 function reviewSetMinutes(n) { return Math.max(1, Math.round(n / 3)); }
 const RECALLS_PER_SESSION = 15;
 
@@ -12562,7 +12581,7 @@ function getThisWeekItems() {
 
 // Breakdown of due items by source (for the home card)
 function dueBreakdown() {
-  const due = getDueItems();
+  const due = getFreshDueItems();
   const bySource = {};
   due.forEach(it => {
     bySource[it.sourceName] = (bySource[it.sourceName] || 0) + 1;
@@ -15707,7 +15726,7 @@ function planTask(id) {
 /** Everything on today's plan: the review, the picks, then anything outside the app. */
 function todaysTasks() {
   const plan = weeklyPlan[new Date().getDay()];
-  const due = getDueItems().length;
+  const due = getFreshDueItems().length;
   const review = {
     id: 'review', kind: 'review', type: 'key', icon: '🔁', name: "Today's Review",
     detail: due ? `A short set of ${Math.min(due, REVIEW_SET_SIZE)} · spaced repetition` : 'Nothing due · learn a few new items instead',
@@ -15725,7 +15744,7 @@ function openPlanTask(id) {
   markTaskDone(t, true);
   const { kind, ref } = t;
   if (kind === 'review') {
-    if (getDueItems().length) startReview('review');
+    if (getFreshDueItems().length) startReview('review');
     else startReview('new', loadSettings().newCardsPerDay || 5);
   } else if (kind === 'quiz') startQuiz(ref);
   else if (kind === 'workbook') {

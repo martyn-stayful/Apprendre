@@ -14257,7 +14257,7 @@ function renderSettings() {
       <div class="stg-row">
         <div class="stg-label">Voice <small>Saved on this device</small></div>
         <select class="stg-input" id="stgVoice" onchange="setVoiceChoice(this.value); testVoice()">
-          <option value="">Best available (automatic)</option>
+          <option value="">${cloudVoiceEnabled ? 'Natural voice (recommended)' : 'Best available (automatic)'}</option>
           ${frenchVoices().map(v => `<option value="${escapeHtml(v.name)}"${v.name === chosenVoiceName() ? ' selected' : ''}>${escapeHtml(v.name)} (${escapeHtml(v.lang)})</option>`).join('')}
         </select>
       </div>
@@ -17727,9 +17727,61 @@ let speaking = [];
 // held back (below) doesn't play once something newer has asked for silence.
 let speechTurn = 0;
 
+/* ---- Cloud voice ----
+   A natural French voice from the server (api/tts.js), used when it is switched
+   on and you haven't picked a voice on this device. Anything that goes wrong
+   falls back to the device voice, so reading aloud never just stops. */
+let cloudVoiceEnabled = false;
+let _cloudAudio = null;
+const SILENT_MP3 = 'data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU4Ljc2LjEwMAAAAAAAAAAAAAAA//tQxAADwAAB9AAAAAAAAANIAAAAAExhdmM1OC45MQAAAAAAAAAAAAAAACQAAAAAAAAAAAGwWOLL+wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
+const cloudCache = new Map();
+function checkCloudVoice() {
+  fetch('/api/tts', { credentials: 'same-origin' })
+    .then(r => r.ok ? r.json() : null)
+    .then(j => { cloudVoiceEnabled = !!(j && j.enabled); })
+    .catch(() => {});
+}
+function useCloudVoice(text) {
+  return cloudVoiceEnabled && !chosenVoiceName() && String(text).length <= 500;
+}
+function cloudSpeak(text, rate, onEnd, fallback) {
+  const turn = ++speechTurn;
+  if (window.speechSynthesis) window.speechSynthesis.cancel();
+  if (!_cloudAudio) _cloudAudio = new Audio();
+  const a = _cloudAudio;
+  a.pause();
+  // Phones only allow audio that starts inside the tap, so claim it now.
+  a.src = SILENT_MP3;
+  a.play().catch(() => {});
+  let done = false;
+  const finish = () => { if (done) return; done = true; if (onEnd) onEnd(); };
+  const failed = () => { if (done) return; done = true; if (turn === speechTurn) fallback(); };
+  const clean = String(text).replace(/\s+/g, ' ').trim();
+  const getBlob = cloudCache.has(clean)
+    ? Promise.resolve(cloudCache.get(clean))
+    : fetch('/api/tts', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: clean }) })
+        .then(r => { if (!r.ok) throw new Error('tts ' + r.status); return r.blob(); })
+        .then(b => { if (cloudCache.size > 60) cloudCache.clear(); cloudCache.set(clean, b); return b; });
+  getBlob.then(blob => {
+    if (turn !== speechTurn) { done = true; return; }
+    a.onended = finish;
+    a.onerror = failed;
+    a.src = URL.createObjectURL(blob);
+    const r = chosenVoiceRate() || rate || 0.9;
+    a.playbackRate = Math.max(0.6, Math.min(1.1, r / 0.9));
+    return a.play();
+  }).catch(failed);
+}
+
 function speak(text, rate, onEnd) {
   const synth = window.speechSynthesis;
-  if (!synth) return;
+  if (useCloudVoice(text)) { cloudSpeak(text, rate, onEnd, () => speakOnDevice(text, rate, onEnd)); return; }
+  speakOnDevice(text, rate, onEnd);
+}
+
+function speakOnDevice(text, rate, onEnd) {
+  const synth = window.speechSynthesis;
+  if (!synth) { if (onEnd) onEnd(); return; }
   const chunks = speechChunks(text);
   if (!chunks.length) return;
 
@@ -17777,6 +17829,7 @@ function sayConjugated(pronoun, form) {
 
 function stopSpeech() {
   speechTurn++;
+  if (_cloudAudio) { try { _cloudAudio.pause(); } catch (e) {} }
   if (window.speechSynthesis) window.speechSynthesis.cancel();
 }
 
@@ -18150,6 +18203,7 @@ document.addEventListener('visibilitychange', () => {
 // Called by the bootstrap script once the learner is signed in and their
 // content and progress have come back from the server.
 function bootApp() {
+  checkCloudVoice();
   renderStreak();
   renderTracker();
   renderTodayCard();

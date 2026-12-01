@@ -14252,6 +14252,25 @@ function renderSettings() {
     </div>
 
     <div class="stg-section">
+      <div class="stg-section-title">Voice</div>
+      <div class="stg-section-sub">The voice that reads French aloud. It uses the voices on your phone or computer, so the best one is picked for you. Natural, Premium or Enhanced voices sound the most human; you can pick another and test it.</div>
+      <div class="stg-row">
+        <div class="stg-label">Voice <small>Saved on this device</small></div>
+        <select class="stg-input" id="stgVoice" onchange="setVoiceChoice(this.value); testVoice()">
+          <option value="">Best available (automatic)</option>
+          ${frenchVoices().map(v => `<option value="${escapeHtml(v.name)}"${v.name === chosenVoiceName() ? ' selected' : ''}>${escapeHtml(v.name)} (${escapeHtml(v.lang)})</option>`).join('')}
+        </select>
+      </div>
+      <div class="stg-row">
+        <div class="stg-label">Speed</div>
+        <select class="stg-input" id="stgVoiceRate" onchange="setVoiceRate(this.value); testVoice()">
+          ${[['', 'Normal'], ['0.75', 'Slower'], ['0.65', 'Slowest']].map(([v, l]) => `<option value="${v}"${String(chosenVoiceRate() || '') === v ? ' selected' : ''}>${l}</option>`).join('')}
+        </select>
+      </div>
+      <button class="stg-reset" style="margin-top:10px" onclick="testVoice()">▶ Test the voice</button>
+    </div>
+
+    <div class="stg-section">
       <div class="stg-section-title">Target date</div>
       <div class="stg-section-sub">A date when you want to be conversational — sets your countdown. Leave empty if you're practising open-endedly.</div>
       <div class="stg-row-two">
@@ -17720,7 +17739,7 @@ function speak(text, rate, onEnd) {
     const u = new SpeechSynthesisUtterance(chunk);
     u.lang = voice ? voice.lang.replace('_', '-') : 'fr-FR';
     if (voice) u.voice = voice;
-    u.rate = rate || 0.9;
+    u.rate = chosenVoiceRate() || rate || 0.9;
     return u;
   });
   let finished = false;
@@ -17783,19 +17802,38 @@ function speechChunks(text) {
  * online ones need a good connection and are the ones that cut out. The novelty
  * voices iOS and macOS list under French come last.
  */
-function frenchVoice() {
-  const novelty = /^(Eddy|Flo|Grandma|Grandpa|Reed|Rocko|Sandy|Shelley|Jacques)\b/i;
-  const score = (v) => (/^fr[-_]FR$/i.test(v.lang) ? 2 : 0) + (v.localService ? 3 : 0)
-    + (/enhanced|premium|amélie|amelie|thomas|audrey|aurélie|marie/i.test(v.name) ? 1 : 0)
-    - (novelty.test(v.name) ? 10 : 0);
-  const voices = window.speechSynthesis.getVoices().filter(v => /^fr([-_]|$)/i.test(v.lang));
-  return voices.sort((a, b) => score(b) - score(a))[0] || null;
+function voiceScore(v) {
+  const novelty = /^(Eddy|Flo|Grandma|Grandpa|Reed|Rocko|Sandy|Shelley|Jacques|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Good News|Jester|Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox|Albert|Fred|Junior|Kathy|Ralph)\b/i;
+  const n = v.name || '';
+  return (/^fr[-_]FR$/i.test(v.lang) ? 2 : 0)
+    // Neural / "Natural" voices (Edge, Chrome online, Android) sound far more human
+    + (/natural|neural|multilingual/i.test(n) ? 12 : 0)
+    + (/premium|enhanced|siri|google/i.test(n) ? 8 : 0)
+    + (/denise|vivienne|henri|eloise|remy|amélie|amelie|audrey|aurélie|thomas|marie/i.test(n) ? 2 : 0)
+    + (v.localService ? 1 : 0)
+    - (/compact|espeak/i.test(n) ? 6 : 0)
+    - (novelty.test(n) ? 20 : 0);
 }
+function frenchVoices() {
+  if (!window.speechSynthesis) return [];
+  return window.speechSynthesis.getVoices().filter(v => /^fr([-_]|$)/i.test(v.lang))
+    .sort((a, b) => voiceScore(b) - voiceScore(a));
+}
+function chosenVoiceName() { try { return Store.getItem('fr_voice') || ''; } catch (e) { return ''; } }
+function chosenVoiceRate() { try { return parseFloat(Store.getItem('fr_voice_rate')) || 0; } catch (e) { return 0; } }
+function frenchVoice() {
+  const all = frenchVoices();
+  const picked = chosenVoiceName();
+  return (picked && all.find(v => v.name === picked)) || all[0] || null;
+}
+function setVoiceChoice(name) { try { Store.setItem('fr_voice', name || ''); } catch (e) {} }
+function setVoiceRate(r) { try { Store.setItem('fr_voice_rate', String(r || '')); } catch (e) {} }
+function testVoice() { speak("Bonjour ! Je m'appelle Mathilde. Comment allez-vous aujourd'hui ?"); }
 
 // Voices load in the background on some browsers; ask early so they're ready.
 if ('speechSynthesis' in window) {
   window.speechSynthesis.getVoices();
-  window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+  window.speechSynthesis.onvoiceschanged = () => { window.speechSynthesis.getVoices(); const el = document.getElementById('stgVoice'); if (el && document.getElementById('settings').classList.contains('active')) renderSettings(); };
 }
 
 /* ====================== UTILS ====================== */

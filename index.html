@@ -13498,12 +13498,14 @@ function levelForStory(storyKey) {
 
 // Gather all trackable items with their (level, skill) tags and mastery records.
 // Returns an array of { id, level, skill, rec }
-function gatherAllItems() {
+function gatherAllItems(excludeKeyPrefixes) {
   const items = [];
+  const skip = (key) => excludeKeyPrefixes && excludeKeyPrefixes.some(pf => key.startsWith(pf));
   const mastery = loadMastery();
 
   // Baked-in flashcards (uploads and lesson packs carry their own level)
   Object.entries(decks).forEach(([key, deck]) => {
+    if (skip(key)) return;
     const { level, skill } = DECK_LEVELS[key] || { level: deck.level || 'A1.2', skill: 'vocab' };
     deck.cards.forEach(c => {
       const id = itemId('fc:' + key, c.fr);
@@ -13521,6 +13523,7 @@ function gatherAllItems() {
 
   // Quiz questions
   Object.entries(quizzes).forEach(([key, q]) => {
+    if (skip(key)) return;
     const level = levelForQuiz(key);
     q.qs.forEach(item => {
       const id = itemId('qz:' + key, item.prompt);
@@ -13542,8 +13545,8 @@ function gatherAllItems() {
 
 // Compute progress per skill at each sub-level.
 // Returns { skill: { level: { total, mastered, learning, notStarted } } }
-function computeSkillProgress() {
-  const items = gatherAllItems();
+function computeSkillProgress(excludeKeyPrefixes) {
+  const items = gatherAllItems(excludeKeyPrefixes);
   const out = {};
   Object.keys(SKILLS).forEach(s => { out[s] = {}; });
 
@@ -13564,8 +13567,8 @@ function computeSkillProgress() {
 // What's the user's current level in a given skill?
 // Definition: highest sub-level where >= 50% of items are mastered,
 // OR the lowest sub-level where >= 1 item is learning/mastered (if nothing >= 50%).
-function currentLevelInSkill(skill) {
-  const progress = computeSkillProgress()[skill] || {};
+function rawLevelInSkill(skill, excludeKeyPrefixes) {
+  const progress = computeSkillProgress(excludeKeyPrefixes)[skill] || {};
   const orderedLevels = CEFR_LEVELS.map(l => l.code);
 
   let highestMostlyMastered = null;
@@ -13579,6 +13582,39 @@ function currentLevelInSkill(skill) {
   }
 
   return highestMostlyMastered || lowestTouched || null;
+}
+
+/* A level, once reached, is kept. Adding a lesson adds cards you haven't
+   learned yet, and that used to push a sub-level back under 50% and drop your
+   level overnight (A2 to A1 on 1 Dec 2026, after two lessons went in). The
+   highest level reached per skill is remembered on this device. The first
+   time, it's seeded from how things stood before the 16 and 30 Nov lessons. */
+const LEVEL_HW_KEY = 'fr_level_hw';
+const LEVEL_HW_SEED_SKIP = ['nov16_', 'nov30_'];
+let _levelHwBusy = false;
+function levelHighWater() {
+  try { return JSON.parse(Store.getItem(LEVEL_HW_KEY) || 'null'); } catch (e) { return null; }
+}
+function currentLevelInSkill(skill) {
+  const raw = rawLevelInSkill(skill);
+  if (_levelHwBusy) return raw;
+  _levelHwBusy = true;
+  try {
+    let hw = levelHighWater();
+    let changed = false;
+    if (!hw) {
+      hw = {};
+      Object.keys(SKILLS).forEach(sk => {
+        const before = rawLevelInSkill(sk, LEVEL_HW_SEED_SKIP);
+        if (before) hw[sk] = before;
+      });
+      changed = true;
+    }
+    if (raw && (!hw[skill] || levelIdx(raw) > levelIdx(hw[skill]))) { hw[skill] = raw; changed = true; }
+    if (changed) { try { Store.setItem(LEVEL_HW_KEY, JSON.stringify(hw)); } catch (e) {} }
+    const kept = hw[skill];
+    return kept && (!raw || levelIdx(kept) > levelIdx(raw)) ? kept : raw;
+  } finally { _levelHwBusy = false; }
 }
 
 // Best guess at user's overall current level (used when tagging custom items).

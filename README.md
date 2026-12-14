@@ -245,6 +245,12 @@ Daily 10 prompts, a page of corrections and workbook chapter 27.
 - 30 Nov: telling the journey home in the past (*on a dû, ils nous ont remboursés, la douane*), *manquer*
   working backwards, *avoir froid / faim / peur…*, *j'ai hâte de*, *à cause de* and *pas encore*
 
+**Homework for 15 December** (`db/packs/homework-2026-12-14.js`):
+
+- the irregular-verb grid: *aller, faire, vouloir, pouvoir, devoir, avoir, être, savoir* in the passé composé, imparfait, plus-que-parfait, conditionnel, subjonctif and futur simple (48 verb tables, named like `aller (passé composé)`; the present tense was already in the library). The printed sheet's slips are corrected and listed in a note
+- the vocabulary test: the journey home, *la douane*, *à cause de / parce que*, *avoir froid*, *avoir hâte de*, with answers
+- 3 decks, 4 quizzes, 4 explainers, a role-play, 36 Daily 10 prompts and workbook chapters 31 (vocabulary test) and 32 (the verb grid by tense)
+
 Each new pack's material goes ahead of the packs before it. A pack can say
 when its lesson was (`date: 'YYYY-MM-DD'`); the Latest lesson screen goes by
 that.

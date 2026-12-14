@@ -19,9 +19,10 @@ import mathilde20261111 from './mathilde-2026-11-11.js';
 import mathilde20261116 from './mathilde-2026-11-16.js';
 import mathilde20261130 from './mathilde-2026-11-30.js';
 import mathilde20261210 from './mathilde-2026-12-10.js';
+import homework20261214 from './homework-2026-12-14.js';
 
 // Oldest first. Each pack's material goes ahead of the ones before it in every
 // list, so the most recent lessons are what you see first. A pack's `date`
 // (YYYY-MM-DD) is the day of its lesson: the Latest lesson screen goes by it,
 // and leaves out a pack without one (a compilation of many lessons).
-export const PACKS = [mathilde2026, notebook2026, mathilde20261028, mathilde20261111, mathilde20261116, mathilde20261130, mathilde20261210];
+export const PACKS = [mathilde2026, notebook2026, mathilde20261028, mathilde20261111, mathilde20261116, mathilde20261130, mathilde20261210, homework20261214];

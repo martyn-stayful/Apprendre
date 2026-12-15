@@ -251,6 +251,11 @@ Daily 10 prompts, a page of corrections and workbook chapter 27.
 - the vocabulary test: the journey home, *la douane*, *à cause de / parce que*, *avoir froid*, *avoir hâte de*, with answers
 - 3 decks, 4 quizzes, 4 explainers, a role-play, 36 Daily 10 prompts and workbook chapters 31 (vocabulary test) and 32 (the verb grid by tense)
 
+**Review for 15 December** (`db/packs/bilan-2026-12-15.js`): the A1–A2 sheet "Mon année 2026", telling your year in the passé composé:
+
+- sentence starters, how-often / with-whom questions and the 32 activity cards as 4 decks (78 cards)
+- 4 quizzes (être or avoir, participles, negatives, questions), 3 explainers, 2 role-plays (A1 and A2), 31 Daily 10 prompts and workbook chapter 33
+
 Each new pack's material goes ahead of the packs before it. A pack can say
 when its lesson was (`date: 'YYYY-MM-DD'`); the Latest lesson screen goes by
 that.

@@ -1,0 +1,27 @@
+{
+  "name": "revise",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Revise — upload your latest lesson, get practice built from it, and spend your time on what you got wrong. Any subject.",
+  "type": "module",
+  "engines": { "node": "22.x" },
+  "scripts": {
+    "check": "node scripts/check.mjs",
+    "test": "node scripts/test-logic.mjs",
+    "ios:sync": "cap sync ios",
+    "ios:open": "cap open ios"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.124.0",
+    "@neondatabase/serverless": "^1.0.1",
+    "@vercel/functions": "3.10.1",
+    "bcryptjs": "^3.0.2",
+    "jose": "^6.1.0",
+    "zod": "^4.5.4"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.0.0",
+    "@capacitor/core": "^7.0.0",
+    "@capacitor/ios": "^7.0.0"
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "appId": "uk.co.mangoandco.revise",
+  "appName": "Revise",
+  "webDir": "public",
+  "ios": { "contentInset": "always" }
+}

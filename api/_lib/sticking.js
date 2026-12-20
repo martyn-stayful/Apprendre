@@ -48,6 +48,7 @@ export const Lesson = z.object({
 });
 
 export const Breakdown = z.object({
+  translation: z.string(),
   words: z.array(z.object({ fr: z.string(), en: z.string() })),
   points: z.array(z.object({ title: z.string(), body: z.string() })),
   tip: z.string(),
@@ -179,6 +180,8 @@ No waffle and no praise. Accents must be right.`;
 const BREAKDOWN_SYSTEM = `${LEARNER} They are revising a piece of French and want to understand
 how it works, not just what it means. Break it down, in plain British English:
 
+- translation: the whole thing in natural English, one line. If the French has
+  a blank (___) or is a verb form on its own, translate it filled in.
 - words: the French in order, a chunk at a time: a word, or a few words that
   only make sense together ("j'ai pris", "des photos", "il y a"). Give each its
   English here.

@@ -662,7 +662,7 @@
     text-align: center;
   }
 
-  .quiz-option:hover { border-color: var(--pine); background: var(--cream); }
+  @media (hover: hover) { .quiz-option:hover { border-color: var(--pine); background: var(--cream); } }
 
   .quiz-option.correct {
     background: rgba(107, 130, 102, 0.14);
@@ -1552,9 +1552,11 @@
     color: var(--ink);
     width: 100%;
   }
-  .wbx-option:hover {
-    border-color: var(--pine);
-    background: rgba(42, 74, 60, 0.02);
+  @media (hover: hover) {
+    .wbx-option:hover {
+      border-color: var(--pine);
+      background: rgba(42, 74, 60, 0.02);
+    }
   }
   .wbx-option.correct {
     background: rgba(107, 130, 102, 0.1);
@@ -4345,9 +4347,11 @@
     cursor: pointer;
     transition: all 0.12s;
   }
-  .rv-quiz-opt:hover:not(.revealed) {
-    border-color: var(--pine);
-    background: rgba(42, 74, 60, 0.04);
+  @media (hover: hover) {
+    .rv-quiz-opt:hover:not(.revealed) {
+      border-color: var(--pine);
+      background: rgba(42, 74, 60, 0.04);
+    }
   }
   .rv-quiz-opt.correct { border-color: var(--moss); background: rgba(107, 130, 102, 0.1); color: var(--moss); font-weight: 600; }
   .rv-quiz-opt.wrong { border-color: var(--ember); background: rgba(198, 75, 59, 0.06); color: var(--ember); }

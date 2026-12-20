@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" fill="#2a4a3c"/>
+  <!-- A: two legs and a crossbar, rounded -->
+  <g fill="none" stroke="#f7f5f0" stroke-width="58" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M148 386 L256 160 L364 386"/>
+    <path d="M196 322 H316" stroke-width="44"/>
+  </g>
+  <!-- gold acute accent -->
+  <path d="M296 70 L350 70 L318 128 L276 128 Z" fill="#d4a24c" transform="translate(6 2)"/>
+</svg>

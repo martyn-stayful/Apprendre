@@ -9465,6 +9465,7 @@ function renderReviewQuiz(item) {
     <div class="rv-quiz-trans">${escapeHtml(q.en)}</div>
     <div class="rv-quiz-opts">${optsHtml}</div>
     ${missed ? whyButtonHtml({ id: item.id, kind: 'quiz', prompt: q.prompt, en: q.en, options: q.opts, answer: q.opts[q.a], note: q.note, given: missed.text }) : ''}
+    ${rvState.quizAnswered ? afterAnswerHtml({ prompt: q.prompt, answer: q.opts[q.a], en: q.en, type: 'quiz', sourceKey: item.sourceKey }) : ''}
     ${rateHtml}
   `;
 }
@@ -9534,6 +9535,7 @@ function renderReviewConj(item) {
           </button>
         </div>
         ${rvState.conjCorrect ? '' : whyButtonHtml({ id: item.id, kind: 'conjugation', prompt: `${c.verb} (${c.meaning}): ${c.pr} ___`, answer: c.fm, given: rvState.conjGiven || '' })}
+        ${afterAnswerHtml({ prompt: `${c.pr} ___`, answer: c.fm, en: '', type: 'conj', sourceKey: item.sourceKey })}
         <div class="rv-rate" style="margin-top:16px">
           <button class="rv-rate-btn" data-rate="again" onclick="rateReviewConj('again')">Again</button>
           <button class="rv-rate-btn" data-rate="good" onclick="rateReviewConj('good')">Good</button>
@@ -9650,6 +9652,7 @@ function renderReviewWorkbook(item) {
     verdictBody += whyButtonHtml({ id: item.id, kind: 'workbook', prompt: c.prompt, options: c.options || [],
       answer: c.answer, note: c.notes || '', given: rvState.wbGiven || '' });
   }
+  verdictBody += afterAnswerHtml({ prompt: c.prompt, answer: c.answer, type: 'workbook', sourceKey: item.sourceKey });
 
   // For multiple-choice: render the options with correct/wrong marking
   let optsOrInputHtml = '';
@@ -10354,7 +10357,8 @@ function answerQuiz(idx) {
   fb.className = 'quiz-feedback show ' + (correct ? 'correct' : 'wrong');
   const masteryTag = `<span style="display:inline-block;margin-left:8px;font-size:11px;opacity:0.75;letter-spacing:0.04em">${levelDots(rec.level)} ${escapeHtml(levelLabel(rec.level))}</span>`;
   fb.innerHTML = (correct ? '<strong>Correct !</strong> ' : `<strong>Not quite.</strong> The answer is <em>${q.opts[q.a]}</em>. `) + q.note + masteryTag +
-    (correct ? '' : whyButtonHtml({ id, kind: 'quiz', prompt: q.prompt, en: q.en, options: q.opts, answer: q.opts[q.a], note: q.note, given: q.opts[idx] }));
+    (correct ? '' : whyButtonHtml({ id, kind: 'quiz', prompt: q.prompt, en: q.en, options: q.opts, answer: q.opts[q.a], note: q.note, given: q.opts[idx] })) +
+    afterAnswerHtml({ prompt: q.prompt, answer: q.opts[q.a], en: q.en, from: 'quiz' });
   document.getElementById('qNext').classList.add('show');
   document.getElementById('qNext').textContent = quizState.i === quizState.qs.length - 1 ? 'See results →' : 'Next →';
 }
@@ -10530,10 +10534,12 @@ function checkConj() {
   if (correct) {
     conjState.correct++;
     playCorrectSound();
-    document.getElementById('conjAns').innerHTML = `<strong>${cur.fm}</strong> — parfait !${masteryTag}${speakBtn}`;
+    document.getElementById('conjAns').innerHTML = `<strong>${cur.fm}</strong> — parfait !${masteryTag}${speakBtn}` +
+      afterAnswerHtml({ prompt: `${cur.pr} ___`, answer: cur.fm, from: 'conj' });
   } else {
     document.getElementById('conjAns').innerHTML = `Correct answer: <strong>${cur.fm}</strong>${masteryTag}${speakBtn}` +
-      whyButtonHtml({ id, kind: 'conjugation', prompt: `${cur.verb} (${verbTables[cur.verb].meaning}): ${cur.pr} ___`, answer: cur.fm, given });
+      whyButtonHtml({ id, kind: 'conjugation', prompt: `${cur.verb} (${verbTables[cur.verb].meaning}): ${cur.pr} ___`, answer: cur.fm, given }) +
+      afterAnswerHtml({ prompt: `${cur.pr} ___`, answer: cur.fm, from: 'conj' });
     // show full table so you see the pattern
     const fullBody = document.getElementById('conjFullBody');
     fullBody.innerHTML = '';
@@ -11975,18 +11981,29 @@ let explainSeq = 0;
  * For a card that's been turned over: a breakdown of the French from Claude,
  * and the app's own explainer when one fits. `from` is the view to come back to.
  */
-function explainHtml({ fr, en, ex, conceptId, from }) {
+function explainHtml({ fr, en, ex, conceptId, from, label }) {
   const key = 'e' + (++explainSeq);
   explainAsks[key] = { fr, en: en || '', ex: ex || '', conceptId, from };
   const concept = conceptId && concepts[conceptId];
   return `
     <div class="fx-explain" id="fxExplain-${key}">
       <div class="fx-explain-btns">
-        <button class="fx-why-btn" onclick="showExplain('${key}')">Explain this</button>
+        <button class="fx-why-btn" onclick="showExplain('${key}')">${escapeHtml(label || 'Explain this')}</button>
         ${concept ? `<button class="fx-why-btn ghost" onclick="openConcept('${conceptId}', '${from}')">Read: ${escapeHtml(concept.title)}</button>` : ''}
       </div>
       <div class="fx-explain-body"></div>
     </div>`;
+}
+
+/**
+ * After any answer, right or wrong: the sentence with the answer filled in, and
+ * a button for its translation and how it works. `prompt` may hold a ___ gap.
+ */
+function afterAnswerHtml({ prompt, answer, en, id, type, sourceKey, from }) {
+  const fr = String(prompt || '').replace(/___/g, answer || '').replace(/\s+/g, ' ').trim();
+  if (!fr) return '';
+  const conceptId = conceptForItem({ type, sourceKey });
+  return explainHtml({ fr, en: en || '', conceptId, from: from || 'review', label: en ? 'Explain this' : 'Translate and explain' });
 }
 
 async function showExplain(key) {
@@ -12012,6 +12029,7 @@ function breakdownHtml(b, ask) {
   const next = b.concept && b.concept !== ask.conceptId && concepts[b.concept];
   return `
     <div class="fx-why-body">
+      ${b.translation ? `<div class="fx-why-trick" style="margin:0 0 10px"><span lang="fr">${escapeHtml(ask.fr)}</span><br>${escapeHtml(b.translation)}</div>` : ''}
       ${b.words.length ? `<div class="fx-chunks">${b.words.map(w => `
         <span class="fx-chunk"><span class="fx-chunk-fr" lang="fr">${escapeHtml(w.fr)}</span><span class="fx-chunk-en">${escapeHtml(w.en)}</span></span>`).join('')}
       </div>` : ''}
@@ -16659,6 +16677,7 @@ function gradeAndShowVerdict(userAnswer, chosenBtn, wasSkipped) {
     verdictBody += whyButtonHtml({ id: srId, kind: 'workbook', prompt: q.prompt, options: q.options || [],
       answer: q.answer, note: q.notes || '', given: wasSkipped ? '' : userAnswer });
   }
+  verdictBody += afterAnswerHtml({ prompt: q.prompt, answer: q.answer, from: 'workbook' });
 
   const verdictHtml = `
     <div class="wbx-verdict ${verdictCls}">

@@ -15,6 +15,8 @@ import { PARSE_STALE_MINUTES } from '../_lib/files.js';
  * app polls GET /api/uploads?id= until the status is 'ready' or 'failed'.
  * vercel.json gives this route 300s, which the background work shares.
  */
+const DAILY_PARSE_LIMIT = 8;
+
 export default route('POST', withAuth(async (req, res, user) => {
   const sql = db();
   const { id } = body(req);
@@ -37,6 +39,15 @@ export default route('POST', withAuth(async (req, res, user) => {
       return bad(res, 'That upload is being read right now — give it a moment.', 409);
     }
     console.log(`Retrying source ${source.id}; previous attempt stalled ${Math.round(minutes)}m ago`);
+  }
+
+  // Each read is the costly Claude call, so cap how many one learner can start a day.
+  const [{ n }] = await sql`
+    select count(*)::int as n from sources
+     where user_id = ${user.id}::uuid and parsing_started_at > now() - interval '1 day'
+       and id <> ${source.id}::uuid`;
+  if (n >= DAILY_PARSE_LIMIT) {
+    return bad(res, `That's ${DAILY_PARSE_LIMIT} uploads read today, the daily limit. Try again tomorrow.`, 429);
   }
 
   await sql`
